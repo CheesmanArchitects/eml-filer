@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>File emails as .eml</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <h1>File emails as .eml</h1>
+    <p id="selection" class="muted">Checking selection…</p>
+
+    <fieldset>
+      <legend>Subject in the filename</legend>
+      <label><input type="radio" name="mode" value="underscore" checked> Words joined with underscores<br><span class="muted small">2026-12-01_14-05-09_Project_Update_Q4.eml</span></label>
+      <label><input type="radio" name="mode" value="remove"> Spaces removed<br><span class="muted small">2026-12-01_14-05-09_ProjectUpdateQ4.eml</span></label>
+      <label><input type="checkbox" id="stripPrefixes"> Remove RE: / FW: prefixes</label>
+      <label>Maximum subject length <input type="number" id="maxLength" min="10" max="150" value="80"></label>
+    </fieldset>
+
+    <button id="fileBtn" class="primary" disabled>File selected emails…</button>
+    <p class="muted small">A small window opens so you can pick (or confirm) the destination folder.</p>
+
+    <div id="progress" hidden>
+      <progress id="bar" value="0" max="1"></progress>
+      <p id="status"></p>
+    </div>
+    <ul id="log"></ul>
+  </main>
+  <script src="filename.js"></script>
+  <script src="taskpane.js"></script>
+</body>
+</html>

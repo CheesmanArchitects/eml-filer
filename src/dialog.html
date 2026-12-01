@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Choose filing folder</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <h1>Where should the emails go?</h1>
+    <div id="choose">
+      <div id="lastBox" hidden>
+        <p>Last used folder: <span id="lastName" class="folder"></span></p>
+        <button id="useLast" class="primary">Use this folder</button>
+      </div>
+      <button id="pick">Choose a folder…</button>
+      <button id="cancel">Cancel</button>
+      <p class="muted small">Windows will ask once to allow the add-in to save into the folder. OneDrive and network folders that appear in File Explorer work too.</p>
+    </div>
+    <div id="working" hidden>
+      <p>Saving into <span id="folderName" class="folder"></span></p>
+      <p id="count" class="muted">0 saved</p>
+      <ul id="log"></ul>
+    </div>
+    <p id="error" class="err"></p>
+  </main>
+  <script src="filename.js"></script>
+  <script src="dialog.js"></script>
+</body>
+</html>

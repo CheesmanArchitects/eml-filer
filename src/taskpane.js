@@ -2,7 +2,8 @@
 (function () {
   "use strict";
 
-  var VERSION = "1.0.5";
+  var VERSION = "1.0.6";
+  var OPTIONS = { maxLength: 80 };
 
   var CHUNK = 256 * 1024; // characters of Base64 per message to the dialog
   var MAX_SELECTION = 100; // Outlook's limit for multi-select
@@ -28,28 +29,11 @@
       return;
     }
     $("fileBtn").addEventListener("click", start);
-    loadOptions();
     if (Office.context.mailbox.addHandlerAsync && Office.EventType.SelectedItemsChanged) {
       Office.context.mailbox.addHandlerAsync(Office.EventType.SelectedItemsChanged, refreshSelection);
     }
     refreshSelection();
   });
-
-  // ---------- options ----------
-  function getOptions() {
-    var max = parseInt($("maxLength").value, 10);
-    if (!(max >= 10 && max <= 150)) max = 80;
-    return { maxLength: max };
-  }
-  function loadOptions() {
-    try {
-      var o = JSON.parse(localStorage.getItem("emlFilerOptions") || "{}");
-      if (o.maxLength) $("maxLength").value = o.maxLength;
-    } catch (e) { /* storage unavailable: defaults are fine */ }
-  }
-  function saveOptions(o) {
-    try { localStorage.setItem("emlFilerOptions", JSON.stringify(o)); } catch (e) { /* ignore */ }
-  }
 
   // ---------- selection ----------
   function getSelection() {
@@ -80,32 +64,100 @@
         n === 1 ? "1 email selected." : n + " emails selected.";
       if (n >= MAX_SELECTION) $("selection").textContent += " (Outlook allows up to " + MAX_SELECTION + " at a time.)";
       $("fileBtn").disabled = false;
+      updatePreview(items);
     }, function (err) {
       $("selection").textContent = "Couldn't read the selection: " + (err && err.message);
       $("fileBtn").disabled = false;
     });
   }
 
-  // ---------- reading one email as .eml ----------
-  function readEml(entry) {
-    return new Promise(function (resolve, reject) {
-      var mb = Office.context.mailbox;
-      function fromItem(item, done) {
-        item.getAsFileAsync(function (r) {
-          if (r.status !== Office.AsyncResultStatus.Succeeded) { done(); return reject(r.error); }
-          var result = { base64: r.value, subject: item.subject, date: item.dateTimeCreated };
-          done();
-          resolve(result);
+  // ---------- loading items (Outlook allows only one loaded item at a time) ----------
+  var itemQueue = Promise.resolve();
+  function withItem(entry, fn) {
+    var p = itemQueue.then(function () {
+      return new Promise(function (resolve, reject) {
+        var mb = Office.context.mailbox;
+        if (entry.single || !mb.loadItemByIdAsync) {
+          return Promise.resolve(fn(mb.item)).then(resolve, reject);
+        }
+        mb.loadItemByIdAsync(entry.itemId, function (r) {
+          if (r.status !== Office.AsyncResultStatus.Succeeded) return reject(r.error);
+          var item = r.value;
+          Promise.resolve().then(function () { return fn(item); }).then(function (v) {
+            item.unloadAsync(function () { resolve(v); });
+          }, function (e) {
+            item.unloadAsync(function () { reject(e); });
+          });
         });
-      }
-      if (entry.single || !mb.loadItemByIdAsync) {
-        fromItem(mb.item, function () {});
-        return;
-      }
-      mb.loadItemByIdAsync(entry.itemId, function (r) {
-        if (r.status !== Office.AsyncResultStatus.Succeeded) return reject(r.error);
-        var item = r.value;
-        fromItem(item, function () { item.unloadAsync(function () {}); });
+      });
+    });
+    itemQueue = p.catch(function () {});
+    return p;
+  }
+
+  function readEml(entry) {
+    return withItem(entry, function (item) {
+      return new Promise(function (resolve, reject) {
+        item.getAsFileAsync(function (r) {
+          if (r.status !== Office.AsyncResultStatus.Succeeded) return reject(r.error);
+          resolve({ base64: r.value, subject: item.subject, date: item.dateTimeCreated });
+        });
+      });
+    });
+  }
+
+  // ---------- preview of filenames ----------
+  var metaCache = {};
+  var previewGen = 0;
+
+  function getMeta(entry) {
+    var key = entry.itemId || "current";
+    if (metaCache[key]) return Promise.resolve(metaCache[key]);
+    return withItem(entry, function (item) {
+      return { subject: item.subject, date: item.dateTimeCreated };
+    }).then(function (m) { metaCache[key] = m; return m; });
+  }
+
+  function previewNames(metas) {
+    var seen = {};
+    return metas.map(function (m) {
+      if (!m) return null;
+      var base = EmlFilename.buildBaseName(m.date, m.subject, OPTIONS);
+      var n = (seen[base] || 0) + 1;
+      seen[base] = n;
+      return base + (n === 1 ? "" : "_" + n) + ".eml";
+    });
+  }
+
+  function renderPreview(names, pending) {
+    var ul = $("preview");
+    ul.innerHTML = "";
+    names.forEach(function (name) {
+      var li = document.createElement("li");
+      li.textContent = name || "…";
+      if (!name) li.className = "muted";
+      ul.appendChild(li);
+    });
+    $("previewBox").hidden = names.length === 0;
+    $("previewTitle").textContent = "Files to be created (" + names.length + ")" + (pending ? " – loading…" : "");
+  }
+
+  function updatePreview(items) {
+    var gen = ++previewGen;
+    var metas = items.map(function (e) { return metaCache[e.itemId || "current"] || null; });
+    renderPreview(previewNames(metas), metas.some(function (m) { return !m; }));
+    var chain = Promise.resolve();
+    items.forEach(function (entry, i) {
+      if (metas[i]) return;
+      chain = chain.then(function () {
+        if (gen !== previewGen || running) return;
+        return getMeta(entry).then(function (m) {
+          metas[i] = m;
+        }, function () {
+          metas[i] = { subject: entry.subject, date: new Date(NaN) };
+        }).then(function () {
+          if (gen === previewGen) renderPreview(previewNames(metas), metas.some(function (m) { return !m; }));
+        });
       });
     });
   }
@@ -115,6 +167,7 @@
     return new Promise(function (resolve, reject) {
       var url = new URL("dialog.html", location.href);
       url.searchParams.set("max", String(opts.maxLength));
+      url.searchParams.set("v", VERSION);
       Office.context.ui.displayDialogAsync(url.toString(),
         { height: 45, width: 35, displayInIframe: false, promptBeforeOpen: false },
         function (r) {
@@ -172,9 +225,9 @@
 
   function start() {
     if (running) return;
-    var opts = getOptions();
-    saveOptions(opts);
+    var opts = OPTIONS;
     running = true;
+    previewGen++;
     $("fileBtn").disabled = true;
     $("log").innerHTML = "";
     $("progress").hidden = false;

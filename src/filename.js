@@ -6,8 +6,8 @@
  * - Date/time is the email's received time (sent time for sent items), in the PC's local time zone.
  * - A hyphen is used between hours, minutes and seconds because ":" is not allowed in Windows filenames.
  * - Subject: accents are converted to plain letters (é -> e, ß -> ss), every character that is not
- *   A-Z, a-z or 0-9 is treated as a word break, and words are joined with "_" (or with nothing,
- *   if the "remove" option is chosen). Optional: strip RE:/FW: style prefixes.
+ *   A-Z, a-z or 0-9 is treated as a word break, and words are joined with "_".
+ *   Optional: strip RE:/FW: style prefixes.
  * - Subject is cut to a maximum length (default 80) at a word boundary where possible.
  * - Empty subject becomes "NoSubject".
  * - Duplicate names get _2, _3, ... before ".eml".
@@ -36,7 +36,7 @@
 
   function cleanSubject(subject, opts) {
     opts = opts || {};
-    var joiner = opts.mode === "remove" ? "" : "_";
+    var joiner = "_";
     var maxLen = opts.maxLength > 0 ? opts.maxLength : 80;
     var s = String(subject == null ? "" : subject);
 

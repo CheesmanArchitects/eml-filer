@@ -34,15 +34,13 @@
 
   // ---------- options ----------
   function getOptions() {
-    var mode = document.querySelector("input[name=mode]:checked").value;
     var max = parseInt($("maxLength").value, 10);
     if (!(max >= 10 && max <= 150)) max = 80;
-    return { mode: mode, stripPrefixes: $("stripPrefixes").checked, maxLength: max };
+    return { stripPrefixes: $("stripPrefixes").checked, maxLength: max };
   }
   function loadOptions() {
     try {
       var o = JSON.parse(localStorage.getItem("emlFilerOptions") || "{}");
-      if (o.mode) document.querySelector("input[name=mode][value=" + o.mode + "]").checked = true;
       if (o.stripPrefixes) $("stripPrefixes").checked = true;
       if (o.maxLength) $("maxLength").value = o.maxLength;
     } catch (e) { /* storage unavailable: defaults are fine */ }
@@ -109,7 +107,6 @@
   function openDialog(opts) {
     return new Promise(function (resolve, reject) {
       var url = new URL("dialog.html", location.href);
-      url.searchParams.set("mode", opts.mode);
       url.searchParams.set("strip", opts.stripPrefixes ? "1" : "0");
       url.searchParams.set("max", String(opts.maxLength));
       Office.context.ui.displayDialogAsync(url.toString(),

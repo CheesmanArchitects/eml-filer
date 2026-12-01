@@ -6,7 +6,6 @@
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
   var opts = {
-    stripPrefixes: params.get("strip") === "1",
     maxLength: parseInt(params.get("max"), 10) || 80
   };
   var dir = null;

@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "1.0.4";
+  var VERSION = "1.0.5";
 
   var CHUNK = 256 * 1024; // characters of Base64 per message to the dialog
   var MAX_SELECTION = 100; // Outlook's limit for multi-select
@@ -39,12 +39,11 @@
   function getOptions() {
     var max = parseInt($("maxLength").value, 10);
     if (!(max >= 10 && max <= 150)) max = 80;
-    return { stripPrefixes: $("stripPrefixes").checked, maxLength: max };
+    return { maxLength: max };
   }
   function loadOptions() {
     try {
       var o = JSON.parse(localStorage.getItem("emlFilerOptions") || "{}");
-      if (o.stripPrefixes) $("stripPrefixes").checked = true;
       if (o.maxLength) $("maxLength").value = o.maxLength;
     } catch (e) { /* storage unavailable: defaults are fine */ }
   }
@@ -115,7 +114,6 @@
   function openDialog(opts) {
     return new Promise(function (resolve, reject) {
       var url = new URL("dialog.html", location.href);
-      url.searchParams.set("strip", opts.stripPrefixes ? "1" : "0");
       url.searchParams.set("max", String(opts.maxLength));
       Office.context.ui.displayDialogAsync(url.toString(),
         { height: 45, width: 35, displayInIframe: false, promptBeforeOpen: false },

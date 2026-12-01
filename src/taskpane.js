@@ -2,6 +2,8 @@
 (function () {
   "use strict";
 
+  var VERSION = "1.0.4";
+
   var CHUNK = 256 * 1024; // characters of Base64 per message to the dialog
   var MAX_SELECTION = 100; // Outlook's limit for multi-select
 
@@ -20,6 +22,7 @@
 
   Office.onReady(function (info) {
     clearTimeout(readyTimer);
+    $("version").textContent = "Version " + VERSION;
     if (info.host !== Office.HostType.Outlook) {
       $("selection").textContent = "This page only works inside Outlook.";
       return;
@@ -56,7 +59,11 @@
       if (mb.getSelectedItemsAsync) {
         mb.getSelectedItemsAsync(function (r) {
           if (r.status !== Office.AsyncResultStatus.Succeeded) return reject(r.error);
-          resolve(r.value.filter(function (i) { return i.itemType === Office.MailboxEnums.ItemType.Message; }));
+          // itemType comes back as "Message" while the enum is "message": compare case-insensitively
+          // and only drop items that are clearly appointments.
+          resolve((r.value || []).filter(function (i) {
+            return String(i.itemType || "message").toLowerCase() !== "appointment";
+          }));
         });
       } else if (mb.item) {
         resolve([{ itemId: mb.item.itemId, subject: mb.item.subject, single: true }]);
@@ -73,9 +80,10 @@
       $("selection").textContent = n === 0 ? "No emails selected." :
         n === 1 ? "1 email selected." : n + " emails selected.";
       if (n >= MAX_SELECTION) $("selection").textContent += " (Outlook allows up to " + MAX_SELECTION + " at a time.)";
-      $("fileBtn").disabled = n === 0;
+      $("fileBtn").disabled = false;
     }, function (err) {
       $("selection").textContent = "Couldn't read the selection: " + (err && err.message);
+      $("fileBtn").disabled = false;
     });
   }
 
@@ -178,7 +186,7 @@
     var items, folder, saved = 0, failed = 0;
     getSelection().then(function (sel) {
       items = sel;
-      if (!items.length) throw new Error("No emails selected.");
+      if (!items.length) throw new Error("No emails selected. Select one or more emails in the message list, then try again.");
       return openDialog(opts);
     }).then(function (ready) {
       folder = ready.folder;

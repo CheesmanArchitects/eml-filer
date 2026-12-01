@@ -44,7 +44,7 @@
 
     // Convert special letters, then strip accents.
     s = s.replace(/[ßẞæÆœŒøØđĐłŁþÞðÐı&]/g, function (c) { return SPECIAL_MAP[c]; });
-    s = s.normalize("NFKD").replace(/[̀-ͯ]/g, "");
+    s = s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
 
     var words = s.split(/[^A-Za-z0-9]+/).filter(Boolean);
     if (words.length === 0) return "NoSubject";

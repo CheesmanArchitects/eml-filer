@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>File emails as .eml</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=1.0.4">
 </head>
 <body>
   <main>
@@ -19,7 +19,7 @@
       <label>Maximum subject length <input type="number" id="maxLength" min="10" max="150" value="80"></label>
     </fieldset>
 
-    <button id="fileBtn" class="primary" disabled>File selected emails…</button>
+    <button id="fileBtn" class="primary">File selected emails…</button>
     <p class="muted small">A small window opens so you can pick (or confirm) the destination folder.</p>
 
     <div id="progress" hidden>
@@ -27,8 +27,9 @@
       <p id="status"></p>
     </div>
     <ul id="log"></ul>
+    <p id="version" class="muted small"></p>
   </main>
-  <script src="filename.js"></script>
-  <script src="taskpane.js"></script>
+  <script src="filename.js?v=1.0.4"></script>
+  <script src="taskpane.js?v=1.0.4"></script>
 </body>
 </html>

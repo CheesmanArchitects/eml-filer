@@ -13,7 +13,7 @@
   var saved = 0;
   var queue = Promise.resolve();
 
-  // ---------- remembered folder (IndexedDB) ----------
+  // ---------- remembered top folder + last subfolder (IndexedDB) ----------
   function idb(mode, fn) {
     return new Promise(function (resolve, reject) {
       var open = indexedDB.open("emlFiler", 1);
@@ -27,57 +27,145 @@
       };
     });
   }
-  function getLast() { return idb("readonly", function (s) { return s.get("dir"); }).catch(function () { return null; }); }
-  function setLast(h) { return idb("readwrite", function (s) { return s.put(h, "dir"); }).catch(function () {}); }
-
-  function ensurePermission(handle) {
-    var o = { mode: "readwrite" };
-    return handle.queryPermission(o).then(function (p) {
-      return p === "granted" ? p : handle.requestPermission(o);
-    }).then(function (p) {
-      if (p !== "granted") throw new Error("Permission to save into the folder was not given.");
-      return handle;
-    });
-  }
+  function kvGet(k) { return idb("readonly", function (st) { return st.get(k); }).catch(function () { return null; }); }
+  function kvSet(k, v) { return idb("readwrite", function (st) { return st.put(v, k); }).catch(function () {}); }
 
   function tell(obj) { Office.context.ui.messageParent(JSON.stringify(obj)); }
-
-  function begin(handle) {
-    dir = handle;
-    $("choose").hidden = true;
-    $("working").hidden = false;
-    $("folderName").textContent = handle.name;
-    setLast(handle);
-    tell({ type: "ready", folder: handle.name });
+  function showError(e) { $("error").textContent = e ? ((e && e.message) || String(e)) : ""; }
+  function show(id) {
+    ["setup", "resume", "browse"].forEach(function (x) { $(x).hidden = x !== id; });
   }
 
-  function showError(e) { $("error").textContent = (e && e.message) || String(e); }
+  // ---------- state ----------
+  var root = null;   // top folder handle (permission granted)
+  var path = [];     // [{name, handle}] below root
+  function current() { return path.length ? path[path.length - 1].handle : root; }
+  function pathText() { return [root.name].concat(path.map(function (p) { return p.name; })).join(" › "); }
+
+  function begin() {
+    dir = current();
+    kvSet("subpath", path.map(function (p) { return p.name; }));
+    show(null);
+    $("working").hidden = false;
+    $("cancel").hidden = true;
+    $("folderName").textContent = pathText();
+    tell({ type: "ready", folder: pathText() });
+  }
+
+  // ---------- folder browser ----------
+  function listSubfolders(handle) {
+    var out = [];
+    var it = handle.values();
+    function next() {
+      return it.next().then(function (r) {
+        if (r.done) return out.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }); });
+        if (r.value.kind === "directory") out.push(r.value);
+        return next();
+      });
+    }
+    return next();
+  }
+
+  function render() {
+    showError(null);
+    show("browse");
+    var crumbs = $("crumbs");
+    crumbs.innerHTML = "";
+    [{ name: root.name }].concat(path).forEach(function (p, i, all) {
+      var b = document.createElement("button");
+      b.className = "crumb";
+      b.textContent = p.name;
+      b.onclick = function () { path = path.slice(0, i); render(); };
+      crumbs.appendChild(b);
+      if (i < all.length - 1) crumbs.appendChild(document.createTextNode(" › "));
+    });
+    $("saveHere").textContent = "Save here (" + (path.length ? path[path.length - 1].name : root.name) + ")";
+    $("up").disabled = path.length === 0;
+    var ul = $("folders");
+    ul.innerHTML = "<li class='muted'>Loading…</li>";
+    listSubfolders(current()).then(function (subs) {
+      ul.innerHTML = "";
+      if (!subs.length) { ul.innerHTML = "<li class='muted'>No subfolders</li>"; return; }
+      subs.forEach(function (h) {
+        var li = document.createElement("li");
+        var b = document.createElement("button");
+        b.className = "folderItem";
+        b.textContent = "📁 " + h.name;
+        b.onclick = function () { path.push({ name: h.name, handle: h }); render(); };
+        li.appendChild(b);
+        ul.appendChild(li);
+      });
+    }, function (e) { ul.innerHTML = ""; showError(e); });
+  }
+
+  function restorePath(names) {
+    var i = 0;
+    function step() {
+      if (!names || i >= names.length) return Promise.resolve();
+      return current().getDirectoryHandle(names[i]).then(function (h) {
+        path.push({ name: names[i], handle: h }); i++; return step();
+      }, function () { /* folder gone: stop here */ });
+    }
+    return step();
+  }
+
+  function openRoot(handle) {
+    root = handle; path = [];
+    return kvSet("root", handle).then(function () { return kvGet("subpath"); })
+      .then(restorePath).then(render);
+  }
+
+  function chooseRoot() {
+    window.showDirectoryPicker({ id: "emlFilerRoot", mode: "readwrite", startIn: "documents" })
+      .then(function (h) {
+        return h.requestPermission({ mode: "readwrite" }).then(function (p) {
+          if (p !== "granted") throw new Error("Permission to save into the folder was not given.");
+          return kvSet("subpath", []).then(function () { return openRoot(h); });
+        });
+      })
+      .catch(function (e) { if (!e || e.name !== "AbortError") showError(e); });
+  }
 
   Office.onReady(function () {
     if (typeof window.showDirectoryPicker !== "function") {
-      $("choose").hidden = true;
       showError("This version of Outlook doesn't support choosing a folder. Use the new Outlook for Windows or Outlook on the web in Edge or Chrome.");
       setTimeout(function () { tell({ type: "error", message: "Folder picking isn't supported in this Outlook." }); }, 4000);
       return;
     }
-
     Office.context.ui.addHandlerAsync(Office.EventType.DialogParentMessageReceived, onParentMessage);
 
-    getLast().then(function (h) {
-      if (!h) return;
-      $("lastBox").hidden = false;
-      $("lastName").textContent = h.name;
-      $("useLast").onclick = function () { ensurePermission(h).then(begin, showError); };
-    });
-
-    $("pick").onclick = function () {
-      window.showDirectoryPicker({ id: "emlFiler", mode: "readwrite", startIn: "documents" })
-        .then(ensurePermission).then(begin, function (e) {
-          if (e && e.name === "AbortError") return; // user cancelled the picker
-          showError(e);
-        });
-    };
+    $("setupBtn").onclick = chooseRoot;
+    $("changeRoot").onclick = chooseRoot;
     $("cancel").onclick = function () { tell({ type: "cancel", message: "Cancelled." }); };
+    $("up").onclick = function () { path.pop(); render(); };
+    $("saveHere").onclick = begin;
+    $("newFolder").onclick = function () {
+      var name = ($("newName").value || "").trim();
+      if (!name) return;
+      if (/[<>:"/\\|?*]/.test(name) || /[. ]$/.test(name)) { showError("A folder name can't contain < > : \" / \\ | ? * or end with a dot or space."); return; }
+      current().getDirectoryHandle(name, { create: true }).then(function (h) {
+        $("newName").value = "";
+        path.push({ name: h.name, handle: h }); render();
+      }, showError);
+    };
+    $("resumeBtn").onclick = function () {
+      var h = $("resumeBtn")._handle;
+      h.requestPermission({ mode: "readwrite" }).then(function (p) {
+        if (p === "granted") return openRoot(h);
+        showError("Permission was not given. Choose the top folder again.");
+        show("setup");
+      }, function (e) { showError(e); show("setup"); });
+    };
+
+    kvGet("root").then(function (h) {
+      if (!h) return show("setup");
+      return h.queryPermission({ mode: "readwrite" }).then(function (p) {
+        if (p === "granted") return openRoot(h); // remembered permission: straight to the folder list
+        $("resumeName").textContent = h.name;
+        $("resumeBtn")._handle = h;
+        show("resume");
+      });
+    }).catch(function (e) { showError(e); show("setup"); });
   });
 
   // ---------- receiving and writing ----------

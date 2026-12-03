@@ -5,28 +5,47 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Choose filing folder</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="styles.css?v=1.0.6">
+  <link rel="stylesheet" href="styles.css?v=1.1.0">
 </head>
 <body>
   <main>
-    <header class="brand"><img src="../assets/logo.png?v=1.0.6" alt="" height="32"><h1>Where should the emails go?</h1></header>
-    <div id="choose">
-      <div id="lastBox" hidden>
-        <p>Last used folder: <span id="lastName" class="folder"></span></p>
-        <button id="useLast" class="primary">Use this folder</button>
+    <header class="brand"><img src="../assets/logo.png?v=1.1.0" alt="" height="32"><h1>Where should the emails go?</h1></header>
+
+    <section id="setup" hidden>
+      <p>First, pick the <strong>top folder</strong> you file into (for example your projects folder). You'll choose the exact subfolder next.</p>
+      <p class="muted small">When Windows asks, choose <strong>Allow on every visit</strong> so you aren't asked again.</p>
+      <button id="setupBtn" class="primary big">Choose top folder…</button>
+    </section>
+
+    <section id="resume" hidden>
+      <p>Allow access to <span id="resumeName" class="folder"></span> again.</p>
+      <p class="muted small">Choose <strong>Allow on every visit</strong> so you aren't asked again.</p>
+      <button id="resumeBtn" class="primary big">Continue</button>
+    </section>
+
+    <section id="browse" hidden>
+      <div id="crumbs" class="crumbs"></div>
+      <div class="row">
+        <button id="up">Up</button>
+        <button id="saveHere" class="primary">Save here</button>
       </div>
-      <button id="pick">Choose a folder…</button>
-      <button id="cancel">Cancel</button>
-      <p class="muted small">Windows will ask once to allow the add-in to save into the folder. OneDrive and network folders that appear in File Explorer work too.</p>
-    </div>
+      <ul id="folders" class="folders"></ul>
+      <div class="row">
+        <input id="newName" placeholder="New folder name" aria-label="New folder name">
+        <button id="newFolder">Create</button>
+      </div>
+      <p class="small"><button id="changeRoot" class="link">Change top folder</button></p>
+    </section>
+
     <div id="working" hidden>
       <p>Saving into <span id="folderName" class="folder"></span></p>
       <p id="count" class="muted">0 saved</p>
       <ul id="log"></ul>
     </div>
     <p id="error" class="err"></p>
+    <p><button id="cancel">Cancel</button></p>
   </main>
-  <script src="filename.js?v=1.0.6"></script>
-  <script src="dialog.js?v=1.0.6"></script>
+  <script src="filename.js?v=1.1.0"></script>
+  <script src="dialog.js?v=1.1.0"></script>
 </body>
 </html>

@@ -34,3 +34,14 @@ h2 { font-size: 14px; font-weight: 600; margin: 12px 0 4px; }
 #preview { list-style: none; padding: 8px; margin: 0; border: 1px solid var(--border); border-radius: 6px;
            font: 12px/1.5 Consolas, "Cascadia Mono", monospace; max-height: 40vh; overflow: auto; }
 #preview li { word-break: break-all; }
+
+
+button.big { display: block; width: 100%; padding: 14px; font-size: 16px; margin: 12px 0; }
+.crumbs { margin: 4px 0 8px; font-weight: 600; word-break: break-all; }
+.crumb { border: none; padding: 2px 4px; margin: 0; font-weight: 600; text-decoration: underline; }
+.row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.row input { flex: 1; font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--fg); }
+.folders { list-style: none; padding: 4px; margin: 0; border: 1px solid var(--border); border-radius: 6px; max-height: 45vh; overflow: auto; }
+.folderItem { display: block; width: 100%; text-align: left; border: none; margin: 0; padding: 6px 8px; border-radius: 4px; }
+.folderItem:hover, .folderItem:focus { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+button.link { border: none; padding: 0; margin: 0; color: var(--accent); text-decoration: underline; }

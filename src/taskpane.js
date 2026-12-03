@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "1.0.6";
+  var VERSION = "1.1.0";
   var OPTIONS = { maxLength: 80 };
 
   var CHUNK = 256 * 1024; // characters of Base64 per message to the dialog
